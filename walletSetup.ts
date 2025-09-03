@@ -43,12 +43,14 @@ import {
   FSCircuitStorage,
   AbstractPrivateKeyStore,
   CredentialStatusPublisherRegistry,
-  Iden3SmtRhsCredentialStatusPublisher
+  Iden3SmtRhsCredentialStatusPublisher,
+  IMerkleTreeStorage
 } from '@0xpolygonid/js-sdk';
 import path from 'path';
 import dotenv from 'dotenv';
 dotenv.config();
-import { MongoDataSourceFactory, MerkleTreeMongodDBStorage } from '@0xpolygonid/mongo-storage';
+import { MongoDataSourceFactory } from './src/storage/data-source-factory';
+import {MerkleTreeMongodDBStorage} from './src/storage/merkletree';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { MongoClient, Db } from 'mongodb';
 
@@ -120,7 +122,7 @@ export async function initMongoDataStorage({
       await MongoDataSourceFactory<Identity>(db, 'identity'),
       await MongoDataSourceFactory<Profile>(db, 'profile')
     ),
-    mt: await MerkleTreeMongodDBStorage.setup(db, 40),
+    mt: await MerkleTreeMongodDBStorage.setup(db, 40) ,
     states: new EthStateStorage(conf)
   };
 
@@ -174,6 +176,7 @@ export async function initMongoDataStorageAndWallets(config: NetworkConfig) {
     identityWallet
   };
 }
+
 
 export async function initCredentialWallet(dataStorage: IDataStorage): Promise<CredentialWallet> {
   const resolvers = new CredentialStatusResolverRegistry();
