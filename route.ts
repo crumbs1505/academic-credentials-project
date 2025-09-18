@@ -14,61 +14,111 @@ app.use(bodyParser.json());
 
 // Health check
 app.get("/", (req: Request, res: Response) => {
-  res.send("🚀 CeroID Microservice is running!");
+  res.send("Academic Credentials Microservice is running!");
 });
 
 // Call identity creation
 app.post("/initialize", async (req: Request, res: Response) => {
   
   try {
-    const result=await initialize();
-    res.json({ message: " Setup Initialized" ,
-        issuerDID: result
-    });
+    console.log('\n API CALL: /initialize');
+    const result = await initialize();
+    const response = { 
+      success: true,
+      message: " Academic Credentials System Initialized Successfully",
+      data: {
+        issuerDID: result.issuerDID,
+        timestamp: new Date().toISOString()
+      }
+    };
+    console.log('\n API RESPONSE:');
+    console.log(JSON.stringify(response, null, 2));
+    res.json(response);
     
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: " Setup failed" });
+    console.error('\n INITIALIZATION ERROR:', error);
+    res.status(500).json({ 
+      success: false,
+      error: "System initialization failed",
+      timestamp: new Date().toISOString()
+    });
   }
 });
 
 // Call issue credential
 app.post("/create-user-did", async (req: Request, res: Response) => {
   try {
-    const result=await createUserDID();
-    res.json({ message: " User DID created successfully",
-        did: result
-     });
+    console.log('\n API CALL: /create-user-did');
+    const result = await createUserDID();
+    const response = {
+      success: true,
+      message: " User DID Created Successfully",
+      data: {
+        userDID: result.userDID,
+        timestamp: new Date().toISOString()
+      }
+    };
+    console.log('\n API RESPONSE:');
+    console.log(JSON.stringify(response, null, 2));
+    res.json(response);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: " User DID creation failed" });
+    console.error('\n USER DID CREATION ERROR:', error);
+    res.status(500).json({ 
+      success: false,
+      error: "User DID creation failed",
+      timestamp: new Date().toISOString()
+    });
   }
 });
 
-app.post("/issue-cero-credential", async (req: Request, res: Response) => {
+app.post("/issue-academic-credential", async (req: Request, res: Response) => {
   try {
-    const result=await issueCredential();
-    res.json({ message: " Cero credential created successfully",
-        credential: result
-     });
+    console.log('\n API CALL: /issue-academic-credential');
+    const result = await issueCredential();
+    const response = {
+      success: true,
+      message: " Academic Credential Issued Successfully",
+      data: {
+        credentialSubject: result.issued_credential,
+        timestamp: new Date().toISOString()
+      }
+    };
+    console.log('\n API RESPONSE:');
+    console.log(JSON.stringify(response, null, 2));
+    res.json(response);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: " Cero credential creation failed" });
+    console.error('\n CREDENTIAL ISSUANCE ERROR:', error);
+    res.status(500).json({ 
+      success: false,
+      error: "Academic credential creation failed",
+      timestamp: new Date().toISOString()
+    });
   }
 });
 
-app.post("/get-credentials", async (req: Request, res: Response) => {
+app.post("/get-academic-credentials", async (req: Request, res: Response) => {
   try {
-    const result=await getCredentialsOwnedByDID();
-    res.json({ message: " Credentials fetched successfully",
-      credentials: result.owned_credentials,
-      userDID: result.userDID,
-      
-        
-     });
+    console.log('\n API CALL: /get-academic-credentials');
+    const result = await getCredentialsOwnedByDID();
+    const response = {
+      success: true,
+      message: " Academic Credentials Retrieved Successfully",
+      data: {
+        userDID: result.userDID,
+        credentials: result.owned_credentials,
+        timestamp: new Date().toISOString()
+      }
+    };
+    console.log('\n API RESPONSE:');
+    console.log(JSON.stringify(response, null, 2));
+    res.json(response);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: " Fetching credentials failed" });
+    console.error('\n CREDENTIAL RETRIEVAL ERROR:', error);
+    res.status(500).json({ 
+      success: false,
+      error: "Fetching academic credentials failed",
+      timestamp: new Date().toISOString()
+    });
   }
 });
 
@@ -88,5 +138,15 @@ app.post("/get-credentials", async (req: Request, res: Response) => {
 });
 */
 app.listen(PORT, () => {
-  console.log(`✅ Server listening at http://localhost:${PORT}`);
+  console.log('\n ===============================================');
+  console.log('    ACADEMIC CREDENTIALS MICROSERVICE');
+  console.log(' ===============================================');
+  console.log(` Server running at: http://localhost:${PORT}`);
+  console.log(' Available endpoints:');
+  console.log('   GET  /                           - Health check');
+  console.log('   POST /initialize                 - Initialize system');
+  console.log('   POST /create-user-did            - Create user DID');
+  console.log('   POST /issue-academic-credential  - Issue credential');
+  console.log('   POST /get-academic-credentials   - Get credentials');
+  console.log(' ===============================================\n');
 });

@@ -15,7 +15,7 @@ import {
   AuthorizationRequestMessageBody,
   byteEncoder,
   W3CCredential,
-  
+
 } from '@0xpolygonid/js-sdk';
 
 import {
@@ -50,102 +50,138 @@ export const defaultIdentityCreationOptions: IdentityCreationOptions = {
   }
 };
 
-    function createCarbonCredential(did: core.DID) {
-      const credentialRequest = {
-        credentialSchema:
-          'https://raw.githubusercontent.com/crumbs1505/ceroIDSchema/refs/heads/main/CeroIDSchema.json',
-        type: 'CeroCredentials',
-        credentialSubject: {
-          id: did.string(),
-          username:"someone",
-          carbonFootprint: 3423,
-          ceroCredits: 526,
-          userEmail:"someone@somewhere.com",
+function createAcademicCredential(did: core.DID) {
+  const credentialRequest = {
+    credentialSchema:
+      'https://raw.githubusercontent.com/crumbs1505/academic-credentials/refs/heads/main/academicCredentials.json',
+    type: 'academicCredentials',
+    "@context":"https://raw.githubusercontent.com/crumbs1505/academic-credentials/refs/heads/main/academicCredentials.jsonld",
+    credentialSubject: {
+      id: did.string(),
+      studentName: "Sufyan Shaik",
+      degree: "Bachelor of Science",
+      major: "Computer Science with Blockchain",
+      gpa: 8.41,
+      graduationYear: 2026,
+      institution: "Vellore Institute of Technology",
+      studentEmail: "sufyan@vit.com",
 
-        },
-       revocationOpts: {
-          type: CredentialStatusType.Iden3ReverseSparseMerkleTreeProof,
-          id: rhsUrl
-        } 
-          
-      };
-      return credentialRequest;
+    },
+    revocationOpts: {
+      type: CredentialStatusType.Iden3ReverseSparseMerkleTreeProof,
+      id: rhsUrl
     }
 
-function createCarbonCredentialRequest() {
+  };
+  return credentialRequest;
+}
+
+function createAcademicCredentialRequest() {
+  const credReq = {
+    allowedIssuers: ['*'],
+    type: 'AcademicCredentials',
+
+  }
+
+  return credReq;
+}
+
+let issuerDIDState: core.DID;
+let userDIDState: core.DID;
+let credentialReq: CredentialRequest;
+let identityWalletState: any;
+let dataStorageState: any;
+let credentialWalletState: any;
+
+export async function initialize() {
+  console.log('\n =============== SYSTEM INITIALIZATION ===============');
+
+  const { identityWallet, dataStorage, credentialWallet } = await initMongoDataStorageAndWallets(defaultNetworkConnection);
+  identityWalletState = identityWallet;
+  dataStorageState = dataStorage;
+  credentialWalletState = credentialWallet;
+  const { did: issuerDID, credential } = await identityWallet.createIdentity({
+    ...defaultIdentityCreationOptions
+  });
+  issuerDIDState = issuerDID;
+  console.log('\n =============== ISSUER DID CREATED ===============');
+  console.log(' Issuer DID:', issuerDID.string());
+  console.log(' System initialized successfully\n');
+  
+  return {
+    issuerDID: issuerDID.string(),
+  }
+}
+export async function createUserDID() {
+  console.log('\n =============== USER DID CREATION ===============');
+  const { did: userDID, credential } = await identityWalletState.createIdentity({
+    ...defaultIdentityCreationOptions
+  });
+  userDIDState = userDID;
+  console.log(' User DID:', userDID.string());
+  console.log(' User DID created successfully\n');
+  
+  return {
+    userDID: userDID.string(),
+  }
+}
+let crdentialId: any;
+export async function issueCredential() {
+  console.log('\n =============== ACADEMIC CREDENTIAL ISSUANCE ===============');
+
+  const credentialRequest = createAcademicCredential(userDIDState);
+  console.log('CREDENTIAL REQUEST:');
+  console.log(JSON.stringify(credentialRequest, null, 2));
+  
+  credentialReq = credentialRequest;
+  const credential = await identityWalletState.issueCredential(issuerDIDState, credentialRequest);
+  crdentialId = credential.id;
+  
+  console.log('\nISSUED CREDENTIAL:');
+  console.log('\nCredential ID:', credential.id);
+  console.log('\nCredential Type:', credential.type);
+  console.log('\nSubject ID:', credential.credentialSubject.id);
+  console.log('\nACADEMIC DATA:');
+  console.log(JSON.stringify(credential.credentialSubject, null, 2));
+  
+  await credentialWalletState.save(credential);
+  await dataStorageState.credential.saveCredential(credential);
+  console.log('Credential saved successfully');
+  
+  return {
+    issued_credential: credential.credentialSubject
+  }
+}
+function fetchAcademicCredential() {
     const credReq = {
             allowedIssuers: ['*'],
-            type: 'CeroCredentials',
+            type: 'academicCredentials',
            
         }
     
     return credReq;
 }
-    
-let issuerDIDState:core.DID;
-let userDIDState:core.DID;
-let credentialReq:CredentialRequest;
-let identityWalletState:any;
-let dataStorageState:any;
-let credentialWalletState:any;  
 
-export async function initialize() {
-  console.log('=============== key creation ===============');
-
-  const { identityWallet,dataStorage,credentialWallet } = await initMongoDataStorageAndWallets(defaultNetworkConnection);
-  identityWalletState=identityWallet;
-  dataStorageState=dataStorage;
-  credentialWalletState=credentialWallet;
-  const { did:issuerDID, credential } = await identityWallet.createIdentity({
-    ...defaultIdentityCreationOptions
-  });
-  issuerDIDState=issuerDID;
-  console.log('=============== issuer did ===============');
-  console.log(issuerDID.string());
-  return{
-    issuerDID:issuerDID.string(),
-    
+export async function getCredentialsOwnedByDID() {
+  console.log('=============== RETRIEVING USER CREDENTIALS ===============');
+  
+  const credential = await identityWalletState.findOwnedCredentialsByDID(userDIDState, fetchAcademicCredential());
+  
+  console.log('FOUND CREDENTIALS:');
+  console.log('Total credentials found:', credential.length);
+  
+  if (credential.length > 0) {
+    console.log('\n ACADEMIC CREDENTIAL DETAILS:');
+    console.log('\n Owner DID:', credential[0].credentialSubject.id);
+    console.log('\n CREDENTIAL DATA:');
+    console.log(JSON.stringify(credential[0].credentialSubject, null, 2));
+    console.log('\nCredentials retrieved successfully');
+  } else {
+    console.log('No credentials found');
   }
-}
-export async function createUserDID() {
-  console.log('=============== useerDID creation ===============');
-  const { did:userDID, credential } = await identityWalletState.createIdentity({
-    ...defaultIdentityCreationOptions
-  });
-  userDIDState=userDID;
-  console.log("User did :",userDID.string())
-  return{
-    userDID:userDID.string(),
-    
-  }
-}
-let crdentialId:any;
-export async function issueCredential() {
-  console.log('=============== issue credential ===============');
-
- 
-  const credentialRequest = createCarbonCredential(userDIDState);
-  console.log('===============  credential request ===============');
-  console.log(JSON.stringify(credentialRequest));
-  credentialReq=credentialRequest;
-  const credential = await identityWalletState.issueCredential(issuerDIDState, credentialRequest);
-  crdentialId=credential.id;
-  console.log('===============  credential ===============');
-  console.log(JSON.stringify(credential));
-  await credentialWalletState.save(credential);
-  console.log('===============  credential saved ===============');
-  await dataStorageState.credential.saveCredential(credential);
-  return{
-    issued_credential: credential.credentialSubject
-  }
-}
-
-export async function getCredentialsOwnedByDID(){
-    const credential = await identityWalletState.findOwnedCredentialsByDID(userDIDState,createCarbonCredentialRequest());
-    console.log('=============== get credentials owned by did ===============');
-    console.log(JSON.stringify(credential));
+  
   return {
-    userDID:credential[0].credentialSubject.id,
+    userDID: credential[0].credentialSubject.id,
     owned_credentials: credential[0].credentialSubject
   };
 }
@@ -173,20 +209,20 @@ const proofReq:ZeroKnowledgeProofRequest = {
       optional: false,
       query: {
         allowedIssuers:['*'] ,
-        context:'https://raw.githubusercontent.com/crumbs1505/ceroIDSchema/refs/heads/main/CeroIDSchema.jsonld',
-        type: 'CeroCredentials',
+        context:'https://raw.githubusercontent.com/iden3/claim-schema-vocab/main/schemas/json-ld/kyc-v3.json-ld',
+        type: 'AcademicCredentials',
       credentialSubject: {
-      ceroCredits: { $eq: 526 },
+      gpa: { $eq: 3.8 },
     }
           
         
       }
     };
 
-  //const credentialRequest = createCarbonCredential(userDIDState);
+  //const credentialRequest = createAcademicCredential(userDIDState);
 
 
-//  const proofReqSig = createCarbonCredentialRequest(credentialReq);
+//  const proofReqSig = createAcademicCredentialRequest(credentialReq);
   identityWalletState.findOwnedCredentialsByDID(userDIDState,proofReq);
 console.log('proofReq', proofReq);
   const { proof, pub_signals } = await proofService.generateProof(proofReq, userDIDState);

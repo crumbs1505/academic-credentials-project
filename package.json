@@ -1,7 +1,7 @@
 {
-  "name": "sdk-example",
+  "name": "academic-credentials-sdk",
   "version": "1.0.0",
-  "description": "",
+  "description": "Academic credentials issuance and verification microservice using PolygonID",
   "main": "index.ts",
   "scripts": {
     "start": "tsx route.ts",

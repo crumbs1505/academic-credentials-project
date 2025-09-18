@@ -50,7 +50,7 @@ import path from 'path';
 import dotenv from 'dotenv';
 dotenv.config();
 import { MongoDataSourceFactory } from './src/storage/data-source-factory';
-import {MerkleTreeMongodDBStorage} from './src/storage/merkletree';
+import { MerkleTreeMongodDBStorage } from './src/storage/merkletree';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { MongoClient, Db } from 'mongodb';
 
@@ -122,7 +122,7 @@ export async function initMongoDataStorage({
       await MongoDataSourceFactory<Identity>(db, 'identity'),
       await MongoDataSourceFactory<Profile>(db, 'profile')
     ),
-    mt: await MerkleTreeMongodDBStorage.setup(db, 40) ,
+    mt: await MerkleTreeMongodDBStorage.setup(db, 40),
     states: new EthStateStorage(conf)
   };
 

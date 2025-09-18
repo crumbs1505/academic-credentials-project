@@ -4,9 +4,9 @@ import { Path, getDocumentLoader, Merklizer } from '@iden3/js-jsonld-merklizatio
 const pathToCredentialSubject = 'https://www.w3.org/2018/credentials#credentialSubject';
 
 export async function generateRequestData() {
-  const url = `https://raw.githubusercontent.com/iden3/claim-schema-vocab/main/schemas/json-ld/kyc-v101.json-ld`;
-  const type = 'KYCAgeCredential';
-  const fieldName = 'birthday'; // in form of field.field2.field3 field must be present in the credential subject
+  const url = `https://raw.githubusercontent.com/iden3/claim-schema-vocab/main/schemas/json-ld/kyc-v3.json-ld`;
+  const type = 'AcademicCredentials';
+  const fieldName = 'gpa'; // in form of field.field2.field3 field must be present in the credential subject
 
   const opts = { ipfsGatewayURL: 'https://ipfs.io' }; // can be your IFPS gateway if your work with ipfs schemas or empty object
   const ldCtx = (await getDocumentLoader(opts)(url)).document;
@@ -26,8 +26,8 @@ export async function generateRequestData() {
   // you can hash the value according to the datatype (that's how it is stored in core claim structure)
 
   const fieldInfo = {
-    pathToField: 'KYCEmployee.position',
-    value: 'developer'
+    pathToField: 'AcademicCredentials.degree',
+    value: 'Bachelor of Science'
   };
 
   const datatype = await Path.newTypeFromContext(ldJSONStr, fieldInfo.pathToField);
