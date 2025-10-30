@@ -3,7 +3,7 @@ import bodyParser from "body-parser";
 import dotenv from "dotenv";
 
 // Import your functions
-import { initialize,createUserDID, issueCredential, getCredentialsOwnedByDID } from "./index";
+import { initialize, createUserDID, issueCredential, getCredentialsOwnedByDID, generateProofs } from "./index";
 
 dotenv.config();
 
@@ -96,16 +96,16 @@ app.post("/issue-academic-credential", async (req: Request, res: Response) => {
   }
 });
 
-app.post("/get-academic-credentials", async (req: Request, res: Response) => {
+app.post("/generate-proofs", async (req: Request, res: Response) => {
   try {
-    console.log('\n API CALL: /get-academic-credentials');
-    const result = await getCredentialsOwnedByDID();
+    console.log('\n API CALL: /generate-proofs');
+    const result = await generateProofs();
     const response = {
       success: true,
-      message: " Academic Credentials Retrieved Successfully",
+      message: " ZK Proofs Generated Successfully",
       data: {
-        userDID: result.userDID,
-        credentials: result.owned_credentials,
+        generatedProof: result.generatedProof,
+        isValid: result.isValid,
         timestamp: new Date().toISOString()
       }
     };
@@ -113,10 +113,10 @@ app.post("/get-academic-credentials", async (req: Request, res: Response) => {
     console.log(JSON.stringify(response, null, 2));
     res.json(response);
   } catch (error) {
-    console.error('\n CREDENTIAL RETRIEVAL ERROR:', error);
+    console.error('\n PROOF GENERATION ERROR:', error);
     res.status(500).json({ 
       success: false,
-      error: "Fetching academic credentials failed",
+      error: "Generating ZK proofs failed",
       timestamp: new Date().toISOString()
     });
   }
@@ -148,5 +148,6 @@ app.listen(PORT, () => {
   console.log('   POST /create-user-did            - Create user DID');
   console.log('   POST /issue-academic-credential  - Issue credential');
   console.log('   POST /get-academic-credentials   - Get credentials');
+  console.log('   POST /generate-proofs           - Generate ZK proofs');
   console.log(' ===============================================\n');
 });

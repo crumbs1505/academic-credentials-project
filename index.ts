@@ -30,9 +30,16 @@ import { ethers } from 'ethers';
 import dotenv from 'dotenv';
 import { generateRequestData } from './request';
 dotenv.config();
+import { setCredential as simulateSetCredential } from './src/blockchain/localSimulator';
+import { PinataSDK } from 'pinata';
 
 const rhsUrl = process.env.RHS_URL as string;
 //const walletKey = process.env.WALLET_KEY as string;
+
+const pinata = new PinataSDK({
+  pinataJwt: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySW5mb3JtYXRpb24iOnsiaWQiOiJhODZiZjBjNC1jMTUwLTQ2ZmYtOTNiYy02ZDI0ZGExMDM1YzAiLCJlbWFpbCI6InN1ZnlhbnNoYWlrNjA4QGdtYWlsLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJwaW5fcG9saWN5Ijp7InJlZ2lvbnMiOlt7ImRlc2lyZWRSZXBsaWNhdGlvbkNvdW50IjoxLCJpZCI6IkZSQTEifSx7ImRlc2lyZWRSZXBsaWNhdGlvbkNvdW50IjoxLCJpZCI6Ik5ZQzEifV0sInZlcnNpb24iOjF9LCJtZmFfZW5hYmxlZCI6ZmFsc2UsInN0YXR1cyI6IkFDVElWRSJ9LCJhdXRoZW50aWNhdGlvblR5cGUiOiJzY29wZWRLZXkiLCJzY29wZWRLZXlLZXkiOiJhOWVkNjhkYWM4Y2FmM2FlYTYzYSIsInNjb3BlZEtleVNlY3JldCI6Ijc3ODE1MjNhNzA4MmEwZTRkNmNkMDJmN2VkMTc5ZTE5ZjU0MGM5NWEwODRiYTVmN2RkMDRmNmNmMWUyNDYwN2QiLCJleHAiOjE3OTMzNTg1Nzh9.Hs3APWi7fWdyigASryZw_NNOuKpyIjNe4zfjY5RYf_w",
+  pinataGateway: "blue-legal-anglerfish-256.mypinata.cloud",
+});
 
 const defaultNetworkConnection = {
   rpcUrl: process.env.RPC_URL as string,
@@ -49,6 +56,20 @@ export const defaultIdentityCreationOptions: IdentityCreationOptions = {
     id: rhsUrl
   }
 };
+
+async function fetchCredentialJSON() {
+  return await pinata.gateways.public.get(
+    "bafkreidikcyolud35uzlgyj5jr62kdqpynsuei42l72rrc2siskot3o2ou"
+  );
+}
+async function fetchCredentialJSONLD() {
+  return await pinata.gateways.public.get(
+    "bafkreigeqrhlq5czzmj5oywsaz2o6w3gisl3igx4rgzbsrxdkr73ech3ia"
+  );
+}
+
+
+
 
 function createAcademicCredential(did: core.DID) {
   const credentialRequest = {
@@ -85,6 +106,7 @@ function createAcademicCredentialRequest() {
 
   return credReq;
 }
+
 
 let issuerDIDState: core.DID;
 let userDIDState: core.DID;
@@ -147,10 +169,21 @@ export async function issueCredential() {
   await credentialWalletState.save(credential);
   await dataStorageState.credential.saveCredential(credential);
   console.log('Credential saved successfully');
-  
-  return {
-    issued_credential: credential.credentialSubject
+  // store credential id in local blockchain simulator for development/testing
+  let onchainResult: any = undefined;
+  try {
+    onchainResult = await simulateSetCredential(credential.id);
+    if (onchainResult?.txHash) {
+      console.log('Credential stored in local simulator, txHash:', onchainResult.txHash);
+    }
+  } catch (e) {
+    console.error('Local simulator storage exception:', e);
   }
+
+  return {
+    issued_credential: credential.credentialSubject,
+    onchain: onchainResult
+  };
 }
 function fetchAcademicCredential() {
     const credReq = {
@@ -187,13 +220,13 @@ export async function getCredentialsOwnedByDID() {
 }
 
 
-/*export async function generateProofs() {
+export async function generateProofs() {
   console.log('=============== generate proofs ===============');
 
-  
- 
-   
-  
+  // First, verify we have a valid user DID and the credential exists
+  if (!userDIDState) {
+    throw new Error('No user DID found. Please create a user DID first using /create-user-did');
+  }
 
   const circuitStorage = await initCircuitStorage();
   const proofService = await initProofService(
@@ -203,44 +236,55 @@ export async function getCredentialsOwnedByDID() {
     circuitStorage
   );
 
-const proofReq:ZeroKnowledgeProofRequest = {
-      id: 1, 
-      circuitId: CircuitId.AtomicQuerySigV2,
-      optional: false,
-      query: {
-        allowedIssuers:['*'] ,
-        context:'https://raw.githubusercontent.com/iden3/claim-schema-vocab/main/schemas/json-ld/kyc-v3.json-ld',
-        type: 'AcademicCredentials',
-      credentialSubject: {
-      gpa: { $eq: 3.8 },
+  // Query for academic credential
+  const query = {
+    allowedIssuers: ['*'],
+    type: 'academicCredentials',
+    credentialSubject: {
+      id: userDIDState.string() // Include the user's DID to find their credential
     }
-          
-        
-      }
-    };
+  };
+  
+  // Find the credential first
+  const credentials = await credentialWalletState.findByQuery(query);
+  console.log('Credentials found:', credentials);
 
-  //const credentialRequest = createAcademicCredential(userDIDState);
+  if (!credentials || credentials.length === 0) {
+    throw new Error('No academic credentials found for this DID. Please issue a credential first.');
+  }
 
+  const proofReq: ZeroKnowledgeProofRequest = {
+    id: 1,
+    circuitId: CircuitId.AtomicQuerySigV2,
+    optional: false,
+    query: {
+      allowedIssuers: ['*'],
+      type: 'academicCredentials',
+      context: 'https://raw.githubusercontent.com/crumbs1505/academic-credentials/refs/heads/main/academicCredentials.jsonld',
+      
+      
+    }
+  };
 
-//  const proofReqSig = createAcademicCredentialRequest(credentialReq);
-  identityWalletState.findOwnedCredentialsByDID(userDIDState,proofReq);
-console.log('proofReq', proofReq);
+  console.log('Generating proof for credential:', credentials[0].id);
+  console.log('ProofReq:', JSON.stringify(proofReq, null, 2));
+
   const { proof, pub_signals } = await proofService.generateProof(proofReq, userDIDState);
-  console.log('proof', proof);
+  console.log('Proof generated successfully');
 
   const sigProofOk = await proofService.verifyProof(
     { proof, pub_signals },
     CircuitId.AtomicQuerySigV2
   );
-  console.log('valid: ', sigProofOk);
+  console.log('Proof verification result:', sigProofOk);
 
-  return{
+  return {
     generatedProof: proof,
-    isValid:sigProofOk
+    isValid: sigProofOk
   }
 
 }
-*/
+
 /*async function handleAuthRequest() {
   console.log('=============== handle auth request ===============');
 
